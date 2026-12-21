@@ -12,6 +12,9 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let st={ans:Array(N).fill(null),cur:0,show:false};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.ans)&&s.ans.length===N)st=s}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+// 성명 칸에 적은 이름: 답과 따로 두어 「다시 검사하기」 를 해도 남음. 통지표 머리 · 결과 그림 · 복사 글에 들어감.
+const NKEY=KEY+'-name',esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let who='';try{who=(localStorage.getItem(NKEY)||'').slice(0,10)}catch(e){}
 const filled=()=>st.ans.filter(v=>v!==null).length;
 const opp=c=>c.split('').map((l,i)=>AX[i].a===l?AX[i].b:AX[i].a).join('');
 const side=(l,i)=>AX[i].a===l?AX[i].la:AX[i].lb;
@@ -28,7 +31,7 @@ const score=()=>{
 const typeHTML=(code,n)=>{
   const t=T[code],m=opp(code);
   const axes=n?`<div class="axes">${AX.map((a,i)=>{const left=code[i]===a.a,p=Math.round(n[i]*100);return `<div class="ax"><span class="${left?'on':''}">${a.a} ${a.la}</span><div class="bar" role="img" aria-label="${a.la} ${p}%, ${a.lb} ${100-p}%"><i style="${left?`left:0;width:${p}%`:`right:0;width:${100-p}%`}"></i></div><span class="${left?'':'on'}">${a.lb} ${a.b}</span></div>`}).join('')}</div>`:'';
-  return `<div class="rhead"><h2>${n?'유형 통지표':'유형 살펴보기'}</h2><span>수학 영역 · 공부 성향</span></div>
+  return `<div class="rhead"><h2>${n?'유형 통지표':'유형 살펴보기'}</h2><span>${n&&who?`성명 <b>${esc(who)}</b> · 수학 영역`:'수학 영역 · 공부 성향'}</span></div>
   <div class="hero" style="--tint:${tint(code)}">
     <div class="fig"><img src="${uni(code)}" alt="${code} ${t[0]} 유니티콘 그림"></div>
     <div>
@@ -104,7 +107,7 @@ $('main').addEventListener('click',e=>{
   if(id==='saveimg')saveImg(b);
   if(id==='copy'){
     const r=score(),t=T[r.code];
-    const txt=`나의 수학 공부 유형: ${r.code} ${t[0]}\n"${t[1]}"\n강점: ${t[3].join(', ')}\n공부 처방: ${t[5].join(' / ')}\n추천 커리큘럼: ${route(r.code).map(x=>B[x[0]][0]).join(' → ')}\n찰떡 메이트: ${opp(r.code)} ${T[opp(r.code)][0]}`+(FRAME?'':`\n나도 해 보기: ${location.origin+location.pathname}`);
+    const txt=`${who?who+'의':'나의'} 수학 공부 유형: ${r.code} ${t[0]}\n"${t[1]}"\n강점: ${t[3].join(', ')}\n공부 처방: ${t[5].join(' / ')}\n추천 커리큘럼: ${route(r.code).map(x=>B[x[0]][0]).join(' → ')}\n찰떡 메이트: ${opp(r.code)} ${T[opp(r.code)][0]}`+(FRAME?'':`\n나도 해 보기: ${location.origin+location.pathname}`);
     navigator.clipboard.writeText(txt).then(()=>{$('toast').textContent='복사했어요. 친구에게 붙여 넣어 보세요!'},()=>{$('toast').textContent='복사가 막혀 있어요. 화면을 캡처해 공유해 주세요.'});
   }
 });
@@ -139,7 +142,7 @@ const makeCard=async r=>{
   x.fillStyle=TN;x.beginPath();x.ellipse(826,452,204,214,0,0,Math.PI*2);x.fill();
   fit(me,630,150,392,520,true);
   // 유형
-  x.textAlign='left';x.fillStyle=MUTE;x.font=`600 28px ${BODY}`;x.fillText('나의 수학 공부 유형은',L,170);
+  x.textAlign='left';x.fillStyle=MUTE;x.font=`600 28px ${BODY}`;x.fillText(who?`${who}의 수학 공부 유형은`:'나의 수학 공부 유형은',L,170);
   const bw=128,bh=150,gap=12;
   code.split('').forEach((l,i)=>{const X=L+i*(bw+gap),Y=196;x.fillStyle='#fff';x.fillRect(X,Y,bw,bh);x.lineWidth=2.5;x.strokeStyle=INK;x.strokeRect(X,Y,bw,bh);
     x.textAlign='center';x.fillStyle=INK;x.font=`104px ${CODE}`;x.fillText(l,X+bw/2,Y+104);
@@ -195,11 +198,11 @@ const plainSave=async(blob,name,code,toast)=>{
 let card={key:'',blob:null};
 const prep=()=>{
   if(!st.show||filled()<N)return;
-  const key=st.ans.join('');if(card.key===key)return;
+  const key=st.ans.join('')+who;if(card.key===key)return;
   card={key,blob:null};makeCard(score()).then(b=>{if(card.key===key)card.blob=b},()=>{});
 };
 const saveImg=async btn=>{
-  const toast=$('toast'),key=st.ans.join(''),r=score(),name=`수학공부유형_${r.code}.png`;
+  const toast=$('toast'),key=st.ans.join('')+who,r=score(),name=`수학공부유형_${r.code}.png`;
   let blob=card.key===key?card.blob:null;
   const fail=err=>{const c=err&&err.code;if(c==='declined')toast.textContent='저장을 취소했어요.';else if(c==='rate_limited')toast.textContent='잠시 후 다시 눌러 주세요.';else{toast.textContent='';preview(blob,r.code)}};
   if(dl&&blob){try{await dl.save({filename:name,data:blob});toast.textContent='이미지를 저장했어요. 친구에게 보여 주세요!'}catch(err){fail(err)}return}
@@ -214,6 +217,10 @@ $('pvclose').addEventListener('click',()=>{$('pv').hidden=true;const u=$('pvimg'
 $('pv').addEventListener('click',e=>{if(e.target.id==='pv')$('pvclose').click()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pv').hidden)$('pvclose').click()});
 
+const nm=$('nm');nm.value=who;
+nm.addEventListener('input',()=>{who=nm.value.trim().slice(0,10);try{localStorage.setItem(NKEY,who)}catch(e){}});
+nm.addEventListener('change',()=>{nm.value=who;if(st.show)render()});
+nm.addEventListener('keydown',e=>{if(e.key==='Enter')nm.blur()});
 const start=d=>{if(d&&Array.isArray(d.ans)&&d.ans.length===N)st=d;render()};
 window.claude?.hot?.snapshot?.(()=>st);
 getDL();
